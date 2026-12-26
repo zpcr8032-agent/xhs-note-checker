@@ -1,0 +1,12 @@
+{
+  "checked_at_utc": "2026-12-26T07:26:00Z",
+  "source": "local-first-check",
+  "any_sold": false,
+  "items": [
+    {"key": "uxVEjV2Kq", "title": "方案提报与报价工具包 ¥129", "view_count": 15, "sold_count": 0, "price": 129.0},
+    {"key": "uf9wPkkrf", "title": "小红书笔记体检台 ¥1", "view_count": 17, "sold_count": 0, "price": 1.0},
+    {"key": "mbd_YZaZmJ1rZw", "title": "交付前12项自检清单 ¥1", "http": "200"},
+    {"key": "mbd_YZaZmZtwZQ", "title": "3天0成交复盘 ¥2.9", "http": "200"}
+  ],
+  "note": "只读复核；自己核查产生的浏览不计入读者互动；真实外部买家付款≥1元才算破零"
+}
