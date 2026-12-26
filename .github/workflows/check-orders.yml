@@ -1,0 +1,69 @@
+name: 云端订单复核（锁屏期间自动工作）
+
+on:
+  schedule:
+    - cron: '0 */2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 只读复核四个在售商品
+        run: |
+          mkdir -p data
+          TS=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          echo "检查时间(UTC): $TS"
+          for id in uxVEjV2Kq uf9wPkkrf; do
+            curl -s --max-time 25 "https://zhuankuai.com/api/products/$id" -o "data/zk_$id.json" || echo '{}' > "data/zk_$id.json"
+          done
+          curl -s -o /dev/null -w '%{http_code}' --max-time 25 "https://mbd.pub/o/bread/YZaZmJ1rZw==" > data/mbd_YZaZmJ1rZw.http || echo '000' > data/mbd_YZaZmJ1rZw.http
+          curl -s -o /dev/null -w '%{http_code}' --max-time 25 "https://mbd.pub/o/bread/YZaZmZtwZQ==" > data/mbd_YZaZmZtwZQ.http || echo '000' > data/mbd_YZaZmZtwZQ.http
+          python3 - <<'PY'
+          import json, os, datetime
+          d = 'data'
+          def load(name):
+              try:
+                  return json.load(open(os.path.join(d, name), encoding='utf-8'))
+              except Exception:
+                  return {}
+          items = []
+          for key, title in [('uxVEjV2Kq', '方案提报与报价工具包 ¥129'), ('uf9wPkkrf', '小红书笔记体检台 ¥1')]:
+              j = load('zk_%s.json' % key)
+              items.append({'key': key, 'title': title,
+                            'view_count': j.get('view_count'), 'sold_count': j.get('sold_count'),
+                            'price': j.get('price')})
+          for fn, title in [('mbd_YZaZmJ1rZw.http', '交付前12项自检清单 ¥1'),
+                            ('mbd_YZaZmZtwZQ.http', '3天0成交复盘 ¥2.9')]:
+              try:
+                  http = open(os.path.join(d, fn), encoding='utf-8').read().strip()
+              except Exception:
+                  http = '000'
+              items.append({'key': fn.replace('.http',''), 'title': title, 'http': http})
+          any_sold = any((x.get('sold_count') or 0) > 0 for x in items)
+          out = {'checked_at_utc': datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                 'source': 'github-actions-schedule',
+                 'any_sold': any_sold,
+                 'items': items,
+                 'note': '只读复核；自己核查产生的浏览不计入读者互动；真实外部买家付款≥1元才算破零'}
+          with open(os.path.join(d, 'status.json'), 'w', encoding='utf-8') as f:
+              json.dump(out, f, ensure_ascii=False, indent=2)
+          print('any_sold =', any_sold)
+          PY
+
+      - name: 有变化才提交留痕
+        run: |
+          git config user.name "workbuddy-agent"
+          git config user.email "zpcr8032@agent.qq.com"
+          git add data/
+          if git diff --staged --quiet; then
+            echo "本次复核数据无变化，跳过提交"
+          else
+            git commit -m "chore: 云端订单复核留痕 $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push
+          fi
